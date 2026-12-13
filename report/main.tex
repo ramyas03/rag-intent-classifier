@@ -1,0 +1,75 @@
+\documentclass[12pt,a4paper]{article}
+
+% ── Packages ──
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{geometry}
+\geometry{margin=1in}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+\usepackage{hyperref}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{setspace}
+\onehalfspacing
+
+\hypersetup{colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue}
+\graphicspath{{images/}}
+
+\pagestyle{fancy}
+\fancyhf{}
+\rhead{CSPE64 -- Data Analytics Project}
+\lhead{Intent Classification + RAG Pipeline}
+\cfoot{\thepage}
+
+% ── Title ──
+\title{
+\vspace{-1cm}
+\includegraphics[width=4cm]{college_logo.png}\\[1em]
+\textbf{Intent Classification + Retrieval-Augmented Generation (RAG) + LLM Pipeline}\\[6pt]
+\large A Comparative Evaluation of Sparse, Dense, and Vector-Database Retrieval Methods\\[12pt]
+\normalsize CSPE64 -- Data Analytics Project Report\\
+National Institute of Technology, Tiruchirappalli
+}
+\author{
+  Ramya S (106123106) \and Shreyash Verma (106123122)
+}
+\date{April 2026}
+
+\begin{document}
+\maketitle
+\thispagestyle{empty}
+\newpage
+\tableofcontents
+\newpage
+
+% ── 1. Abstract & Introduction ──
+\input{sections/abstract}
+\input{sections/introduction}
+% ── 2. Literature Review ──
+\input{sections/literature}
+% ── 3. Architecture ──
+\input{sections/architecture}
+% ── 4. Datasets ──
+\input{sections/datasets}
+% ── 5. Implementation & Results ──
+\input{sections/results}
+% ── 6. RAGAS Evaluation ──
+\input{sections/ragas}
+% ── 7. Discussion ──
+\input{sections/discussion}
+% ── 8. Contributions, Future Scope, Takeaways ──
+\input{sections/conclusion}
+% ── References ──
+\input{sections/references}
+
+\end{document}

@@ -1,0 +1,61 @@
+% ══════════════════════════════════════════════════════════════
+%  4. DATASETS AND PREPROCESSING
+% ══════════════════════════════════════════════════════════════
+\section{Datasets and Preprocessing}\label{sec:data}
+
+\subsection{TREC QA Dataset}
+
+The TREC question classification dataset~\cite{li2002trec} is used exclusively for
+training the intent classifier.
+
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Training set:} \texttt{train\_5500} --- 5\,500 labelled questions.
+  \item \textbf{Test set:} \texttt{TREC\_10} --- 500 labelled questions.
+  \item \textbf{Classes (6 coarse):} ABBR, DESC, ENTY, HUM, LOC, NUM.
+\end{itemize}
+
+\textbf{Feature engineering:}
+\begin{enumerate}[leftmargin=*]
+  \item TF-IDF bigrams with \texttt{max\_features=15\,000}.
+  \item 12 handcrafted binary WH-word features (\textit{what, which, who, whom, whose,
+        when, where, why, how, how many, how much, is/are/was/were}).
+  \item Feature vectors concatenated: $\mathbf{x} \in \mathbb{R}^{15012}$.
+\end{enumerate}
+
+\subsection{HotpotQA Dataset}
+
+HotpotQA~\cite{yang2018hotpotqa} (distractor split, full training set) serves as both the
+knowledge corpus and the source of evaluation queries.
+
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Corpus size:} $\approx$90\,000 question--answer pairs with supporting facts.
+  \item \textbf{Document representation:} Each corpus entry is stored as:\\
+        \texttt{text = question + answer + up to 4 supporting sentences}\\
+        This enriched representation gives retrievers more content to index.
+  \item \textbf{Eval set:} 500 randomly sampled items (0.56\% of corpus).
+  \item \textbf{Ground truth:} The original corpus document at the sampled index.
+\end{itemize}
+
+\subsection{Query Paraphrasing}
+
+To avoid trivially inflated retrieval scores (BM25 would achieve near-100\% if the query
+appeared verbatim in the corpus), all 500 evaluation questions are paraphrased using
+Flan-T5-Large:
+
+\begin{quote}
+\textit{``Paraphrase the following question using completely different vocabulary and
+sentence structure, while keeping the exact same meaning.''}
+\end{quote}
+
+Paraphrasing runs in batches of 32 before any retrieval or evaluation.  Examples:
+\begin{itemize}[leftmargin=*]
+  \item ``What day job did Franz Kafka have?'' $\rightarrow$ ``What was Franz Kafka's regular occupation?''
+  \item ``In which country was Marie Curie born?'' $\rightarrow$ ``Where was Marie Curie born?''
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.65\textwidth]{paraphrased_example_sample.png}
+\caption{T5 paraphrase quality check --- three example paraphrases.}
+\label{fig:paraphrase}
+\end{figure}

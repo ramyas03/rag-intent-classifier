@@ -1,0 +1,133 @@
+% ══════════════════════════════════════════════════════════════
+%  5. IMPLEMENTATION AND RESULTS
+% ══════════════════════════════════════════════════════════════
+\section{Implementation and Results}\label{sec:results}
+
+\subsection{Intent Classifier Results}
+
+The LinearSVC classifier was trained with 5-fold GridSearchCV over
+$C \in \{0.1, 1, 10\}$.  The best hyperparameter was $C = 1$.
+
+\begin{table}[H]
+\centering
+\caption{Intent classifier per-class performance on TREC\_10 test set (500 questions).}
+\label{tab:intent}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Class} & \textbf{Precision} & \textbf{Recall} & \textbf{F1-Score} & \textbf{Support} \\
+\midrule
+ABBR & 1.0000 & 0.7778 & 0.8750 &   9 \\
+DESC & 0.8462 & 0.9565 & 0.8980 & 138 \\
+ENTY & 0.8767 & 0.6809 & 0.7665 &  94 \\
+HUM  & 0.8267 & 0.9538 & 0.8857 &  65 \\
+LOC  & 0.8295 & 0.9012 & 0.8639 &  81 \\
+NUM  & 0.9802 & 0.8761 & 0.9252 & 113 \\
+\midrule
+\textbf{Accuracy}     &        &        & \textbf{0.8740} & 500 \\
+\textbf{Macro Avg}    & 0.8932 & 0.8577 & \textbf{0.8690} & 500 \\
+\textbf{Weighted Avg} & 0.8797 & 0.8740 & 0.8719 & 500 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.65\textwidth]{intent_classifier_evaluation.png}
+\caption{Intent classifier evaluation: classification report on TREC\_10.}
+\label{fig:intent_eval}
+\end{figure}
+
+\textbf{Analysis:} The classifier performs best on NUM (F1 = 0.925) and DESC (F1 = 0.898)
+classes, and weakest on ENTY (F1 = 0.767), where entity-type questions overlap
+lexically with other categories.  ABBR achieves perfect precision but lower recall due to
+its small support (only 9 test samples).
+
+% ─────────────────────────────────────────────────────
+\subsection{Retrieval Performance on Paraphrased Questions}
+
+\begin{table}[H]
+\centering
+\caption{Retrieval metrics on 500 paraphrased queries.  One relevant document per query.}
+\label{tab:retrieval}
+\begin{tabular}{lccccccc}
+\toprule
+\textbf{Method} & \textbf{Hit@1} & \textbf{Hit@3} & \textbf{Hit@5} & \textbf{MRR@10} & \textbf{CP@5} & \textbf{F1@5} & \textbf{Latency} \\
+\midrule
+BM25 (Sparse)         & 0.971 & 0.988 & 0.991 & 0.980 & 0.198 & 0.330 & 585.8\,ms \\
+Sentence-BERT (Dense) & 0.919 & 0.963 & 0.973 & 0.944 & 0.195 & 0.324 &  25.6\,ms \\
+FAISS (Vector DB)     & 0.919 & 0.963 & 0.973 & 0.944 & 0.195 & 0.324 &  19.7\,ms \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{sparse_dense_vector_evaluation_on_paraphrase.png}
+\caption{Sparse vs Dense vs FAISS --- retrieval quality (left), metric heatmap (centre),
+and query latency (right) on paraphrased questions.}
+\label{fig:retrieval_comparison}
+\end{figure}
+
+\textbf{Analysis of trends:}
+\begin{itemize}[leftmargin=*]
+  \item \textbf{BM25 leads on all retrieval quality metrics} (Hit@1 = 0.971 vs.\ 0.919).
+        Despite paraphrasing, many questions retain named entities (e.g., ``Franz Kafka'')
+        that BM25 matches via exact keyword overlap.
+  \item \textbf{Dense and FAISS produce identical results}, confirming that
+        \texttt{IndexFlatIP} with normalised vectors is mathematically equivalent to
+        brute-force cosine similarity.
+  \item \textbf{FAISS is 30$\times$ faster than BM25} (19.7\,ms vs.\ 585.8\,ms) due to
+        optimised SIMD operations on pre-computed embeddings, versus BM25's per-query
+        tokenisation and scoring over 90\,000 documents.
+  \item Context Precision@5 and F1@5 are bounded at 0.2 and 0.333 respectively (only
+        1 relevant document per query with $k=5$).
+\end{itemize}
+
+% ─────────────────────────────────────────────────────
+\subsection{LLM Answer Quality: RAG vs Zero-Shot}
+
+\begin{table}[H]
+\centering
+\caption{Answer accuracy (SQuAD-style token F1 $\geq$ 0.5 or substring match) and
+hallucination rate across methods.}
+\label{tab:accuracy}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Method} & \textbf{Accuracy} & \textbf{$\Delta$ vs Zero-Shot} & \textbf{Hallucination Rate} \\
+\midrule
+Zero-Shot   & 18.0\% & ---      & 74.2\% \\
+BM25 + LLM  & 73.5\% & +55.5\% &  2.6\% \\
+Dense + LLM & 71.1\% & +53.1\% &  3.4\% \\
+FAISS + LLM & 71.1\% & +53.1\% &  3.4\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.7\textwidth]{accuracy_delta_and_hallucination_rate.png}
+\caption{Accuracy delta vs.\ zero-shot baseline and hallucination rates.}
+\label{fig:accuracy_hallucination}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{full_RAG_pipeline_evaluation.png}
+\caption{Full RAG pipeline evaluation --- accuracy, hallucination, hit rate, per-intent
+accuracy, retrieval quality metrics, and summary table.}
+\label{fig:full_eval}
+\end{figure}
+
+\textbf{Analysis of trends:}
+\begin{itemize}[leftmargin=*]
+  \item \textbf{RAG yields a 4$\times$ accuracy improvement} over zero-shot (18\% $\rightarrow$ 73.5\%),
+        demonstrating that retrieved context is essential for factual QA with a 770M-parameter model.
+  \item \textbf{Hallucination drops from 74.2\% to 2.6--3.4\%}, a 21$\times$ reduction.
+        The LLM almost exclusively uses tokens from the retrieved context rather than
+        generating unsupported claims.
+  \item \textbf{BM25 slightly outperforms Dense/FAISS} in answer accuracy (73.5\% vs.\ 71.1\%),
+        mirroring its higher retrieval Hit@1 (0.971 vs.\ 0.919).
+  \item The 2.4\% accuracy gap between BM25 and Dense/FAISS ($\approx$12 questions out of 500)
+        traces directly to queries where BM25 retrieves the correct document at rank~1 but
+        Dense/FAISS places it at rank~2--5, diluting the context window.
+\end{itemize}

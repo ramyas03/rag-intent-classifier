@@ -1,0 +1,59 @@
+% ══════════════════════════════════════════════════════════════
+%  8. CONTRIBUTIONS, KEY TAKEAWAYS, FUTURE SCOPE
+% ══════════════════════════════════════════════════════════════
+\section{Contributions}\label{sec:contributions}
+
+% ── Replace placeholder names/reg numbers with actual ones ──
+\begin{table}[H]
+\centering
+\caption{Individual contributions of team members.}
+\label{tab:contributions}
+\begin{tabular}{lp{10cm}}
+\toprule
+\textbf{Member} & \textbf{Contributions} \\
+\midrule
+Ramya S (106123106) & Intent classifier (TF-IDF feature engineering, LinearSVC training, GridSearchCV), TREC dataset preprocessing, report writing. \\
+Shreyash Verma (106123122) & Retrieval engine (BM25, Dense, FAISS indexing and caching), HotpotQA corpus preparation, paraphrasing pipeline, LLM integration (Flan-T5 prompting, answer caching), evaluation metrics (SQuAD F1, hallucination, RAGAS), visualisation. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Key Takeaways}\label{sec:takeaways}
+
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{RAG is transformative for mid-size LLMs:} Even a 770M-parameter model
+        jumps from 18\% to 73\% accuracy when grounded in retrieved context.
+  \item \textbf{Hallucination is controllable:} Prompt engineering combined with retrieved
+        context reduces hallucination from 74\% to under 3\%.
+  \item \textbf{BM25 remains surprisingly competitive:} On queries that preserve named
+        entities, sparse retrieval outperforms dense retrieval even under paraphrasing.
+  \item \textbf{FAISS is the production choice:} Identical accuracy to dense retrieval
+        but 30\% lower latency and native GPU support for scaling.
+  \item \textbf{Numeric questions are the hardest:} The NUM intent class shows the lowest
+        faithfulness and context recall, suggesting that number-aware retrieval and
+        reasoning remain open challenges.
+\end{enumerate}
+
+\section{Future Scope}\label{sec:future}
+
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Hybrid retrieval:} Combine BM25 and dense scores (e.g., Reciprocal Rank
+        Fusion) to leverage both keyword precision and semantic understanding.
+  \item \textbf{Re-ranking:} Add a cross-encoder re-ranker (e.g., \texttt{ms-marco-MiniLM})
+        on top of initial retrieval to improve precision at the cost of latency.
+  \item \textbf{Approximate FAISS indices:} Evaluate \texttt{IndexIVFFlat} and
+        \texttt{IndexHNSWFlat} to quantify the accuracy--speed trade-off at scale.
+  \item \textbf{Larger LLMs:} Evaluate with Flan-T5-XL (3B) or instruction-tuned LLaMA
+        models to assess whether larger parametric knowledge narrows the RAG advantage.
+  \item \textbf{Multi-hop chain-of-thought:} For HotpotQA's multi-hop questions, implement
+        iterative retrieval where the LLM generates intermediate queries.
+  \item \textbf{Domain-specific fine-tuning:} Fine-tune the retriever embeddings on
+        HotpotQA to improve dense retrieval performance.
+\end{itemize}
+
+\section*{Acknowledgements}
+\addcontentsline{toc}{section}{Acknowledgements}
+
+We thank our course instructor and teaching assistant for their guidance throughout
+CSPE64 Data Analytics.  We also acknowledge Google Colab for providing GPU resources
+used in this project.

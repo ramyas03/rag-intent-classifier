@@ -1,0 +1,47 @@
+% ══════════════════════════════════════════════════════════════
+%  7. DISCUSSION
+% ══════════════════════════════════════════════════════════════
+\section{Discussion}\label{sec:discussion}
+
+\subsection{Why BM25 Outperforms Dense Retrieval}
+
+A surprising finding is that BM25 achieves higher Hit@1 (0.971) than Dense/FAISS (0.919)
+even on paraphrased queries.  We attribute this to two factors:
+
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{Named-entity preservation:} Paraphrasing changes common words but
+        typically retains proper nouns (``Franz Kafka'', ``Marie Curie'').  BM25 exploits
+        this residual keyword overlap effectively.
+  \item \textbf{Corpus design:} HotpotQA documents contain both the question and answer
+        text.  BM25 benefits from matching any overlapping token in this concatenated text,
+        while dense models must compress the entire meaning into a single 384-dim vector.
+\end{enumerate}
+
+\subsection{Dense vs FAISS: Why Identical?}
+
+Dense retrieval (brute-force dot product on normalised embeddings) and FAISS
+(\texttt{IndexFlatIP}) are mathematically equivalent when using exact search.  The identical
+results (Hit@1 = 0.919, MRR = 0.944) confirm correctness.  Differences would emerge only
+with approximate indices (e.g., \texttt{IndexIVFFlat}) that trade accuracy for speed.
+
+\subsection{Hallucination Analysis}
+
+The 21$\times$ reduction in hallucination (74.2\% $\rightarrow$ 2.6\%) is the most
+impactful finding.  Without context, the 770M-parameter Flan-T5 lacks sufficient
+parametric knowledge for multi-hop HotpotQA questions and resorts to generating
+plausible-sounding but incorrect answers.  With RAG context, the model is strongly
+constrained by the prompt instruction (``Answer using ONLY the context below'').
+
+\subsection{Limitations}
+
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Paraphrase quality:} Using the same LLM for paraphrasing and answering
+        may introduce subtle biases.  Some paraphrases show minimal vocabulary change.
+  \item \textbf{Single relevant document:} The evaluation assumes exactly one relevant
+        document per query, limiting Context Precision@5 to a theoretical maximum of 0.2.
+  \item \textbf{Answer relevance metric:} The low scores ($\approx$0.27) reflect a
+        limitation of the metric (short factoid answers vs.\ full question embeddings)
+        rather than poor answer quality.
+  \item \textbf{Model scale:} Flan-T5-Large (770M) is modest by current standards.  Larger
+        models may narrow the gap between zero-shot and RAG.
+\end{itemize}

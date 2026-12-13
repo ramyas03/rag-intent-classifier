@@ -1,0 +1,25 @@
+% ══════════════════════════════════════════════════════════════
+%  ABSTRACT
+% ══════════════════════════════════════════════════════════════
+\section*{Abstract}
+\addcontentsline{toc}{section}{Abstract}
+
+This project presents an end-to-end \textbf{Retrieval-Augmented Generation (RAG)} pipeline
+that combines intent classification with three distinct document-retrieval strategies---BM25
+(sparse/keyword), Sentence-BERT (dense/semantic), and FAISS (vector-database)---to supply
+context to a Flan-T5-Large language model for open-domain question answering.
+An intent classifier built on LinearSVC with TF-IDF bigram and handcrafted WH-word features
+is trained on the TREC~QA dataset, achieving 87.4\% test accuracy (macro F1 = 0.869).
+
+The retrieval and generation stages are evaluated on 500 \emph{paraphrased} queries drawn
+from the HotpotQA corpus ($\approx$90\,000 documents) to simulate realistic vocabulary
+mismatch.  All three RAG configurations dramatically outperform a zero-shot baseline:
+answer accuracy rises from 18.0\% to 73.5\% (BM25), 71.1\% (Dense), and 71.1\% (FAISS),
+while hallucination drops from 74.2\% to under 3.4\%.
+RAGAS-style end-to-end metrics confirm high faithfulness ($\approx$0.89) and context recall
+($\approx$0.90) across all retrievers.  BM25 achieves the highest retrieval F1@5 (0.330)
+but at 30$\times$ higher latency than FAISS (585.8\,ms vs.\ 19.7\,ms), making FAISS the
+best production-ready choice.
+
+\textbf{Keywords:} Retrieval-Augmented Generation, BM25, Sentence-BERT, FAISS, Flan-T5,
+intent classification, HotpotQA, RAGAS.

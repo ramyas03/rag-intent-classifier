@@ -1,0 +1,107 @@
+% ══════════════════════════════════════════════════════════════
+%  6. RAGAS-STYLE END-TO-END EVALUATION
+% ══════════════════════════════════════════════════════════════
+\section{RAGAS-Style End-to-End Evaluation}\label{sec:ragas}
+
+We implement simplified RAGAS metrics~\cite{es2024ragas} using token-overlap and
+embedding-similarity heuristics, avoiding the need for an external LLM judge.  All
+metrics are computed from the answer cache (zero additional LLM calls).
+
+\subsection{Metric Definitions}
+
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Faithfulness} = $\frac{|\text{answer tokens} \cap \text{context tokens}|}{|\text{answer tokens}|}$.
+        Measures whether the answer is grounded in the retrieved context.
+  \item \textbf{Answer Relevance} = $\cos(\text{embed}(q), \text{embed}(a))$ using
+        \texttt{all-MiniLM-L6-v2}.  Measures semantic alignment between question and answer.
+  \item \textbf{Context Recall} = $\frac{|\text{GT tokens} \cap \text{context tokens}|}{|\text{GT tokens}|}$.
+        Measures whether the retrieved context contains enough information to derive the
+        ground-truth answer.
+\end{itemize}
+
+\subsection{Aggregate Results}
+
+\begin{table}[H]
+\centering
+\caption{RAGAS-style metrics averaged over 500 paraphrased queries.}
+\label{tab:ragas}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Method} & \textbf{Faithfulness} & \textbf{Answer Relevance} & \textbf{Context Recall} \\
+\midrule
+BM25 (Sparse)         & 0.889 & 0.272 & 0.905 \\
+FAISS (Vector DB)     & 0.890 & 0.276 & 0.896 \\
+Sentence-BERT (Dense) & 0.890 & 0.276 & 0.896 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{RAGAS_end_to_end_metrics.png}
+\caption{RAGAS-style end-to-end quality metrics: faithfulness, answer relevance, and
+context recall for all three retrieval methods.}
+\label{fig:ragas_bars}
+\end{figure}
+
+\textbf{Analysis:}
+\begin{itemize}[leftmargin=*]
+  \item All three methods achieve \textbf{near-identical faithfulness ($\approx$0.89)},
+        indicating that the LLM reliably grounds its answers in whatever context is provided.
+  \item \textbf{Answer relevance is uniformly low ($\approx$0.27)}.  This is expected
+        because Flan-T5 generates short factoid answers (e.g., ``insurance officer'') that
+        are semantically distant from the question embedding (e.g., ``What was Kafka's
+        occupation?'') in the MiniLM embedding space.
+  \item \textbf{BM25 achieves slightly higher context recall} (0.905 vs.\ 0.896),
+        consistent with its higher Hit@1 delivering the gold document more often.
+\end{itemize}
+
+\subsection{RAGAS Metrics by Intent Class}
+
+\begin{table}[H]
+\centering
+\caption{RAGAS metrics stratified by intent class (BM25 shown; Dense/FAISS are nearly identical).}
+\label{tab:ragas_intent}
+\small
+\begin{tabular}{llccc}
+\toprule
+\textbf{Method} & \textbf{Intent} & \textbf{Faithfulness} & \textbf{Ans.\ Relevance} & \textbf{Ctx.\ Recall} \\
+\midrule
+\multirow{6}{*}{BM25}
+ & ABBR & 1.000 & 0.156 & 1.000 \\
+ & DESC & 0.939 & 0.201 & 1.000 \\
+ & ENTY & 0.941 & 0.285 & 0.962 \\
+ & HUM  & 0.933 & 0.280 & 0.946 \\
+ & LOC  & 0.912 & 0.272 & 0.959 \\
+ & NUM  & 0.554 & 0.221 & 0.512 \\
+\midrule
+\multirow{6}{*}{Dense/FAISS}
+ & ABBR & 1.000 & 0.156 & 1.000 \\
+ & DESC & 0.970 & 0.205 & 0.970 \\
+ & ENTY & 0.936 & 0.283 & 0.964 \\
+ & HUM  & 0.930 & 0.290 & 0.928 \\
+ & LOC  & 0.910 & 0.273 & 0.956 \\
+ & NUM  & 0.575 & 0.227 & 0.506 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.75\textwidth]{RAGAS_metrics_by_intent_class.png}
+\caption{RAGAS metrics by intent class for all three retrieval methods.}
+\label{fig:ragas_intent}
+\end{figure}
+
+\textbf{Analysis of per-intent trends:}
+\begin{itemize}[leftmargin=*]
+  \item \textbf{ABBR achieves perfect scores} (faithfulness = 1.0, context recall = 1.0)
+        because abbreviation questions are rare and unambiguous.
+  \item \textbf{NUM is the weakest class} across all metrics (faithfulness $\approx$ 0.55,
+        context recall $\approx$ 0.51).  Numeric answers (dates, counts, measurements) are
+        inherently harder because: (a)~numbers are poorly captured by TF-IDF and embedding
+        models, (b)~numeric answers often require multi-hop reasoning that a single retrieved
+        passage may not fully support.
+  \item DESC and ENTY show high faithfulness ($>$0.93) with strong context recall ($>$0.96),
+        confirming that descriptive and entity questions are well-served by the retrieval pipeline.
+\end{itemize}

@@ -1,0 +1,123 @@
+% ══════════════════════════════════════════════════════════════
+%  3. PROPOSED ARCHITECTURE
+% ══════════════════════════════════════════════════════════════
+\section{Proposed Architecture}\label{sec:arch}
+
+Figure~\ref{fig:architecture} presents the end-to-end pipeline.  The system comprises
+four major modules: (A)~Intent Classifier, (B)~Retrieval Engine (three variants),
+(C)~Context Assembly, and (D)~LLM Answer Generation.
+
+\begin{figure}[H]
+\centering
+\fbox{\parbox{0.92\textwidth}{\centering
+\textbf{End-to-End Pipeline Architecture}\\[8pt]
+\texttt{Paraphrased Question}\\
+$\downarrow$\\
+\texttt{Intent Classifier} (LinearSVC + TF-IDF + WH-features)\\
+$\downarrow$\\
+$\begin{cases}
+\texttt{BM25 (Sparse)} \\
+\texttt{Sentence-BERT (Dense)} \\
+\texttt{FAISS (Vector DB)}
+\end{cases}$
+\quad $\longrightarrow$ \quad Top-5 Documents\\
+$\downarrow$\\
+\texttt{Context Assembly} (concatenate top-5 docs, 300 chars each)\\
+$\downarrow$\\
+\texttt{Flan-T5-Large} (770M params) $\longrightarrow$ \textbf{Generated Answer}
+}}
+\caption{System architecture.  All three retrievers run independently for every query.
+A zero-shot path (no retrieval) serves as the baseline.}
+\label{fig:architecture}
+\end{figure}
+
+\subsection{Module A: Intent Classifier}
+
+The intent classifier categorises each incoming question into one of six TREC coarse
+classes: ABBR, DESC, ENTY, HUM, LOC, NUM.
+
+\begin{algorithm}[H]
+\caption{Intent Classification}\label{alg:intent}
+\begin{algorithmic}[1]
+\Require Question string $q$
+\Ensure Predicted intent class $c \in \{\text{ABBR, DESC, ENTY, HUM, LOC, NUM}\}$
+\State $\mathbf{x}_{\text{tfidf}} \gets \text{TF-IDF}(q, \text{ngram}=(1,2), \text{max\_features}=15000)$
+\State $\mathbf{x}_{\text{wh}} \gets \text{WH\_Features}(q)$ \Comment{12 binary features: \textit{what, which, who, ...}}
+\State $\mathbf{x} \gets [\mathbf{x}_{\text{tfidf}} \,\|\, \mathbf{x}_{\text{wh}}]$
+\State $c \gets \text{LinearSVC}(\mathbf{x})$ \Comment{Best $C=1$ via 5-fold GridSearchCV}
+\State \Return $c$
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Module B: Retrieval Engine}
+
+\subsubsection{BM25 (Sparse Retrieval)}
+\begin{algorithm}[H]
+\caption{BM25 Retrieval}\label{alg:bm25}
+\begin{algorithmic}[1]
+\Require Query $q$, corpus $\mathcal{D}$, parameter $k$
+\State Tokenise $q$ and all $d \in \mathcal{D}$ by whitespace (lowercase)
+\State Score each $d$ using BM25Okapi: $\text{score}(q,d) = \sum_{t \in q} \text{IDF}(t) \cdot \frac{f(t,d) \cdot (k_1+1)}{f(t,d) + k_1 \cdot (1 - b + b \cdot |d|/\text{avgdl})}$
+\State \Return top-$k$ documents by score
+\end{algorithmic}
+\end{algorithm}
+
+\subsubsection{Dense Retrieval (Sentence-BERT)}
+\begin{algorithm}[H]
+\caption{Dense Retrieval}\label{alg:dense}
+\begin{algorithmic}[1]
+\Require Query $q$, corpus embeddings $\mathbf{E} \in \mathbb{R}^{N \times 384}$
+\State $\mathbf{q}_e \gets \text{MiniLM}(q)$; normalise $\mathbf{q}_e$
+\State $\mathbf{s} \gets \mathbf{E} \cdot \mathbf{q}_e^\top$ \Comment{Cosine similarity (pre-normalised)}
+\State \Return top-$k$ by $\mathbf{s}$
+\end{algorithmic}
+\end{algorithm}
+
+\subsubsection{FAISS (Vector Database)}
+\begin{algorithm}[H]
+\caption{FAISS Retrieval}\label{alg:faiss}
+\begin{algorithmic}[1]
+\Require Query $q$, FAISS index $\mathcal{I}$ (IndexFlatIP, normalised vectors)
+\State $\mathbf{q}_e \gets \text{MiniLM}(q)$; normalise $\mathbf{q}_e$
+\State $(\text{scores}, \text{indices}) \gets \mathcal{I}.\text{search}(\mathbf{q}_e, k)$
+\State \Return documents at top-$k$ indices
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Module C--D: Context Assembly and LLM Generation}
+
+For each retrieval method, the top-5 documents (truncated to 300 characters each) are
+concatenated into a context string.  The LLM prompt follows this template:
+
+\begin{quote}
+\textit{``Answer using ONLY the context below. Give a short, direct answer.
+Context: [doc1] [doc2] ... [doc5]. Question: \{q\}''}
+\end{quote}
+
+The zero-shot baseline omits context: \textit{``Answer this question with a short, direct
+answer---a name, date, place, or fact only. Question: \{q\}''}.
+
+Generation uses beam search (\texttt{num\_beams=4}, \texttt{max\_new\_tokens=30},
+\texttt{early\_stopping=True}).
+
+\subsection{Sample Trace}
+
+Consider the query: \textit{``What was Franz Kafka's regular occupation?''}
+(paraphrase of: \textit{``What day job did Franz Kafka have?''}).
+
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{Intent Classifier} $\rightarrow$ HUM (human-related question).
+  \item \textbf{BM25}: matches ``Franz Kafka'' tokens $\rightarrow$ retrieves correct doc at rank~1.
+  \item \textbf{Dense/FAISS}: encodes semantic meaning of ``regular occupation'' $\approx$ ``day job'' $\rightarrow$ retrieves correct doc at rank~1.
+  \item \textbf{LLM}: reads context containing ``insurance officer'' $\rightarrow$ generates \textit{``insurance officer''}.
+\end{enumerate}
+
+\subsection{Optimisation: Caching Strategy}
+
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Retrieval Cache:} All three retrievers run once over 500 queries ($k{=}10$).
+        Results stored in \texttt{RETRIEVAL\_CACHE[method][idx]}.
+  \item \textbf{Answer Cache:} Phase~13 generates all 2\,000 LLM answers once, stored in
+        \texttt{ANSWER\_CACHE[idx][method]}.  RAGAS evaluation reads from cache---zero
+        redundant LLM calls.
+\end{itemize}
